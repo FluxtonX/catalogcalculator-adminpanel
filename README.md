@@ -13,16 +13,19 @@ React + Vite admin dashboard for Catalog Calculator, reading the same Supabase p
 | Leads | `cfa_leads` | Landing-page inquiries; change status, assignee and notes |
 | Artist lookups | `api_cache` | Artists searched in the calculator and their cached stats |
 
+## How login and data work
+
+- **Login:** a simple check in the browser. `admin@cc.com` / `asdf1234` (prefilled by the "Fill admin login & sign in" button) opens the dashboard. To change it, edit `ADMIN_LOGIN` in `src/lib/auth.jsx`.
+- **Data:** `api/admin.js` (a Vercel function, also served by `npm run dev`) reads Supabase with the service role key, so no Supabase key is in the browser.
+
 ## Setup
 
 1. `npm install`
-2. `.env` needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Only the anon key is used; never put the service-role key in this app.
-3. **Run `supabase/admin_setup.sql`** in Supabase Dashboard → SQL Editor. Without it the panel shows users only, and reports, extractions and exact monthly active users stay hidden.
-4. Create the shared admin login: Supabase Dashboard → Authentication → Users → **Add user → Create new user**, email `admin@catalogcalculator.com`, the shared password, tick **Auto Confirm User**. No role setup needed: `admin_setup.sql` trusts this email. To use a different email, change it in `admin_setup.sql` (and `.env`) and re-run the SQL.
-   - Optional: put the same email/password in `.env` as `VITE_DEV_ADMIN_EMAIL` / `VITE_DEV_ADMIN_PASSWORD` to get a one-click "Fill admin login & sign in" button. It only appears in `npm run dev`; production builds never include the password.
-5. `npm run dev` → http://localhost:5174
-
-Sign-in is one shared email + password. Anyone with the link and the password can use the panel. The database only returns admin data to that login (or to users with `profiles.role = 'admin'`), so the main app's customers can't read it even though they also have Supabase accounts.
+2. Add to `.env` (local) **and** Vercel → Settings → Environment Variables:
+   - `VITE_SUPABASE_URL`: your project URL
+   - `SUPABASE_SERVICE_ROLE_KEY`: Supabase → Project Settings → API Keys → `service_role` / secret key. Never prefix it with `VITE_`.
+3. Run `supabase/admin_setup.sql` in Supabase → SQL Editor, for exact monthly active users and to close the public `get_all_users_admin` leak.
+4. `npm run dev` → http://localhost:5174. On Vercel, redeploy after changing environment variables.
 
 ## Monthly active users
 

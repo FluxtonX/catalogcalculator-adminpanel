@@ -14,9 +14,9 @@ const NAV = [
 
 export default function Layout() {
   const { user, signOut } = useAuth()
-  const { data, loading, loadedAt, refresh } = useData()
-  // The admin SQL isn't applied, or this login isn't the shared admin account.
-  const blocked = data && /not authorized|could not find|42501|PGRST202/i.test(data.errors.users || data.errors.mau || '')
+  const { data, loading, loadedAt, refresh, error } = useData()
+  // Monthly-active-users RPC missing → admin_setup.sql not run yet.
+  const sqlMissing = data && /could not find|not authorized|42501|PGRST202/i.test(data.errors.mau || '')
 
   return (
     <div className="shell">
@@ -61,11 +61,15 @@ export default function Layout() {
             {loading ? 'Refreshing…' : 'Refresh'}
           </button>
         </div>
-        {blocked && (
+        {error && (
+          <div className="notice notice-error" role="alert">
+            <strong>Couldn't load data.</strong> {error}
+          </div>
+        )}
+        {sqlMissing && (
           <div className="notice notice-warn">
-            <strong>Some data is hidden.</strong> Either <code>supabase/admin_setup.sql</code> hasn't been run in the
-            Supabase SQL editor yet, or you're signed in as <code>{user?.email}</code>, which isn't the panel's admin
-            login listed in that file.
+            Monthly active users are estimated. Run <code>supabase/admin_setup.sql</code> in the Supabase SQL editor for
+            exact numbers (it also closes the public user-list leak).
           </div>
         )}
         <Outlet />

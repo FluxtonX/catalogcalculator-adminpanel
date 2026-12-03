@@ -1,27 +1,30 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useEffect, useState } from 'react'
-import { supabase } from './supabase'
+import { createContext, useContext, useState } from 'react'
+
+// Simple front-end login: the right email + password opens the dashboard.
+export const ADMIN_LOGIN = { email: 'admin@cc.com', password: 'asdf1234' }
 
 const AuthContext = createContext(null)
+const FLAG = 'cc-admin-signed-in'
 
-// The panel uses one shared login (email + password). Anyone who signs in
-// gets the panel; which data they can read is enforced by the database
-// (is_admin() in supabase/admin_setup.sql), not by this UI.
 export function AuthProvider({ children }) {
-  const [session, setSession] = useState(undefined) // undefined = loading
+  const [signedIn, setSignedIn] = useState(() => localStorage.getItem(FLAG) === '1')
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => setSession(data.session ?? null))
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s ?? null))
-    return () => sub.subscription.unsubscribe()
-  }, [])
-
-  const value = {
-    session,
-    user: session?.user ?? null,
-    signOut: () => supabase.auth.signOut(),
+  const signIn = async ({ email, password }) => {
+    if (email.trim().toLowerCase() !== ADMIN_LOGIN.email || password !== ADMIN_LOGIN.password) {
+      throw new Error('Wrong email or password.')
+    }
+    localStorage.setItem(FLAG, '1')
+    setSignedIn(true)
   }
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+
+  const signOut = () => {
+    localStorage.removeItem(FLAG)
+    setSignedIn(false)
+  }
+
+  const user = signedIn ? { email: ADMIN_LOGIN.email } : null
+  return <AuthContext.Provider value={{ session: user, user, signIn, signOut }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)
