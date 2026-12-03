@@ -3,7 +3,8 @@
 -- Run once in Supabase Dashboard → SQL Editor. Safe to re-run.
 --
 -- What it does
---   1. is_admin()                     helper used by policies and the panel
+--   1. is_admin()                     true for the panel's server (service
+--                                     role) and for role = 'admin' users
 --   2. get_all_users_admin()          now REQUIRES an admin session
 --                                     (it was callable by anyone with the
 --                                     public anon key and leaked every
@@ -20,12 +21,12 @@
 
 -- 1. is_admin() ---------------------------------------------------------
 -- Who may read admin data:
---   • the admin panel's shared login (email below), no role setup needed
---   • anyone with profiles.role = 'admin' (keeps the main app's own
+--   • the admin panel's server function (it connects with the
+--     service-role key, which never reaches a browser)
+--   • users with profiles.role = 'admin' (keeps the main app's own
 --     /admin page working)
 -- Every Catalog Calculator customer is also a logged-in Supabase user,
 -- so this must never become "any authenticated user".
--- To change the shared login, edit the email list and re-run this file.
 -- SECURITY DEFINER so it can read profiles without tripping the RLS
 -- policies below (avoids infinite policy recursion).
 create or replace function public.is_admin()
@@ -36,9 +37,7 @@ security definer
 set search_path = public
 as $$
   select
-    lower(coalesce(auth.jwt() ->> 'email', '')) = any (array[
-      'admin@catalogcalculator.com'
-    ])
+    coalesce(auth.jwt() ->> 'role', '') = 'service_role'
     or exists (
       select 1 from public.profiles p
       where p.id = auth.uid() and p.role::text = 'admin'
@@ -46,7 +45,7 @@ as $$
 $$;
 
 revoke all on function public.is_admin() from public, anon;
-grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to authenticated, service_role;
 
 
 -- 2. get_all_users_admin() — locked down --------------------------------
@@ -96,7 +95,7 @@ end;
 $$;
 
 revoke all on function public.get_all_users_admin() from public, anon;
-grant execute on function public.get_all_users_admin() to authenticated;
+grant execute on function public.get_all_users_admin() to authenticated, service_role;
 
 
 -- 3. admin_monthly_active_users() ---------------------------------------
@@ -136,7 +135,7 @@ end;
 $$;
 
 revoke all on function public.admin_monthly_active_users(int) from public, anon;
-grant execute on function public.admin_monthly_active_users(int) to authenticated;
+grant execute on function public.admin_monthly_active_users(int) to authenticated, service_role;
 
 
 -- 4. Admin RLS policies -------------------------------------------------
